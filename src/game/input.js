@@ -191,7 +191,7 @@ export class InputController {
     if (!this.enabled) return;
     if (code === 'Space') {
       event.preventDefault();
-      if (this.game.mode === MODE.FPV) this.game.onSpace();
+      if (!event.repeat && this.game.mode === MODE.FPV) this.game.onSpace();
       return;
     }
     if (code === 'KeyM') {
