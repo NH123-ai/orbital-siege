@@ -558,6 +558,55 @@ export class World {
     return this.entities;
   }
 
+  disposeEntity(entity) {
+    this.scene.remove(entity.group);
+    this.scene.remove(entity.orbitLine);
+    entity.group.traverse((object) => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) material.dispose();
+      }
+    });
+    entity.orbitLine.geometry.dispose();
+    entity.orbitLine.material.dispose();
+  }
+
+  resetSatellites(defs) {
+    for (const entity of this.entities) this.disposeEntity(entity);
+    this.entities = [];
+    this.pickables = [];
+    this.orbitNormals.clear();
+    this.selected = null;
+    this.selectionGroup.visible = false;
+
+    for (const effect of this.effects) {
+      this.scene.remove(effect.group ?? effect.points ?? effect.ring);
+      if (effect.core) {
+        effect.core.geometry.dispose();
+        effect.core.material.dispose();
+      }
+      if (effect.glow) {
+        effect.glow.geometry.dispose();
+        effect.glow.material.dispose();
+      }
+      if (effect.impact) effect.impact.material.dispose();
+      if (effect.points) {
+        effect.points.geometry.dispose();
+        effect.points.material.dispose();
+      }
+      if (effect.ring) {
+        effect.ring.geometry.dispose();
+        effect.ring.material.dispose();
+      }
+    }
+    this.effects = [];
+
+    const entities = this.createAllSatellites(defs);
+    this.updateEntityPositions(this.clock, 0);
+    return entities;
+  }
+
   applyFactionVisual(entity) {
     const color = entity.faction === FACTION.PLAYER ? COLORS.player : COLORS.enemy;
     entity.coreMat.emissive.setHex(color);

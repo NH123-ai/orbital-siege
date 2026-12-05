@@ -48,7 +48,7 @@ export class InputController {
   };
 
   onPointerDown = (event) => {
-    if (!this.enabled) return;
+    if (!this.enabled || this.game.configOpen) return;
     if (event.target !== this.dom && event.target !== document.body) return;
     const mode = this.game.mode;
     if (mode === MODE.INTRO || mode === MODE.VICTORY || mode === MODE.ENTERING || mode === MODE.LEAVING) {
@@ -182,14 +182,20 @@ export class InputController {
   };
 
   onKeyDown = (event) => {
+    if (this.game.configOpen) return;
     const code = event.code;
+    const interactive =
+      event.target instanceof Element &&
+      Boolean(event.target.closest('button, a, input, textarea, select'));
     if (code === 'Enter' && this.game.mode === MODE.INTRO) {
+      if (interactive) return;
       event.preventDefault();
       this.game.start();
       return;
     }
     if (!this.enabled) return;
     if (code === 'Space') {
+      if (interactive && this.game.mode !== MODE.FPV) return;
       event.preventDefault();
       if (!event.repeat && this.game.mode === MODE.FPV) this.game.onSpace();
       return;

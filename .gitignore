@@ -8,3 +8,4 @@ headers.txt
 test-*.png
 coverage
 playwright-report
+shot-*.png

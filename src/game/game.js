@@ -1,16 +1,15 @@
 import * as THREE from 'three';
-import {
-  CFG,
-  COLORS,
-  ENEMY_TOTAL,
-  FACTION,
-  MODE,
-  SATELLITE_DEFS,
-} from './constants.js';
+import { CFG, COLORS, FACTION, MODE, createFleetDefinitions } from './constants.js';
 import { World } from './world.js';
 import { HUD } from './hud.js';
 import { InputController } from './input.js';
 import { AudioEngine } from './audio.js';
+import {
+  FleetConfigUI,
+  loadFleetConfig,
+  normalizeFleetConfig,
+  saveFleetConfig,
+} from './fleet-config.js';
 import {
   canTriggerDefense,
   captureRingDiameter,
@@ -22,6 +21,16 @@ import {
 } from './mechanics.js';
 
 const clamp = THREE.MathUtils.clamp;
+
+function recommendedOverviewDistance(total) {
+  if (total <= 2) return 98;
+  if (total <= 4) return 108;
+  if (total <= 6) return 114;
+  if (total <= 8) return CFG.overviewDistance;
+  if (total <= 10) return 130;
+  return 144;
+}
+
 function smoothstep(t) {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
@@ -33,7 +42,11 @@ export class Game {
     this.hud = new HUD();
     this.audio = new AudioEngine();
     this.world = new World(document.querySelector('#viewport'));
-    this.entities = this.world.createAllSatellites(SATELLITE_DEFS);
+    this.fleetConfig = loadFleetConfig();
+    this.configOpen = false;
+    this.entities = this.world.createAllSatellites(
+      createFleetDefinitions(this.fleetConfig.playerCount, this.fleetConfig.enemyCount),
+    );
     this.hud.buildMarkers(this.entities);
     this.hud.buildFleetNodes(this.entities);
     this.input = new InputController(this, this.world.renderer.domElement, this.hud);
@@ -56,6 +69,12 @@ export class Game {
       distance: CFG.overviewDistance,
       distanceGoal: CFG.overviewDistance,
     };
+
+    const initialFleetDistance = recommendedOverviewDistance(
+      this.fleetConfig.playerCount + this.fleetConfig.enemyCount,
+    );
+    this.overview.distance = initialFleetDistance;
+    this.overview.distanceGoal = initialFleetDistance;
 
     this.selected = null;
     this.piloted = null;
@@ -111,6 +130,7 @@ export class Game {
     this.hudDirty = true;
 
     this.bindUi();
+    this.configUi = new FleetConfigUI(this, this.fleetConfig);
     this.applyOverviewCamera(0, true);
     this.input.enabled = false;
     this.loop = this.loop.bind(this);
@@ -123,6 +143,11 @@ export class Game {
     document.querySelector('#restartBtn')?.addEventListener('click', () => {
       const url = new URL(window.location.href);
       url.search = '?autostart=1';
+      window.location.href = url.href;
+    });
+    document.querySelector('#reconfigureBtn')?.addEventListener('click', () => {
+      const url = new URL(window.location.href);
+      url.search = '';
       window.location.href = url.href;
     });
     document.querySelector('#muteBtn')?.addEventListener('click', () => this.toggleMute());
@@ -147,12 +172,72 @@ export class Game {
     });
   }
 
+  applyFleetConfig(playerCount, enemyCount) {
+    if (this.mode !== MODE.INTRO) return false;
+    const next = normalizeFleetConfig({ playerCount, enemyCount });
+    const changed =
+      next.playerCount !== this.fleetConfig.playerCount ||
+      next.enemyCount !== this.fleetConfig.enemyCount;
+    this.fleetConfig = next;
+    saveFleetConfig(next);
+    if (changed) this.rebuildFleet();
+    this.configUi?.setApplied(next);
+    this.overview.distanceGoal = recommendedOverviewDistance(
+      next.playerCount + next.enemyCount,
+    );
+    this.hud.updateFleet(this.entities);
+    this.hud.showToast(
+      `舰队配置已更新 // ${next.playerCount} V ${next.enemyCount}`,
+      { kicker: 'FLEET', duration: 2200 },
+    );
+    return true;
+  }
+
+  rebuildFleet() {
+    const definitions = createFleetDefinitions(
+      this.fleetConfig.playerCount,
+      this.fleetConfig.enemyCount,
+    );
+    this.entities = this.world.resetSatellites(definitions);
+    this.selected = null;
+    this.piloted = null;
+    this.attack = null;
+    this.nextAttackAt = CFG.aiFirstAttack;
+    this.victoryAt = null;
+    this.stats = { captured: 0, counters: 0, enemyAttacks: 0, playerHits: 0, startedAt: 0 };
+    this.defense.readyAt = 0;
+    this.defense.active = false;
+    this.defense.attack = null;
+    this.defense.counters = 0;
+    this.laser.charging = false;
+    this.laser.chargeStart = 0;
+    this.laser.cooldownUntil = 0;
+    this.laser.lock = null;
+    this.laser.shots = 0;
+    this.capture.target = null;
+    this.capture.cycleStart = 0;
+    this.capture.phase = 'early';
+    this.entering = null;
+    this.leaving = null;
+    this.world.setSelected(null);
+    this.world.selectionGroup.visible = false;
+    this.hud.buildMarkers(this.entities);
+    this.hud.buildFleetNodes(this.entities);
+    this.hud.updateSelection(null);
+    this.hud.updateFleet(this.entities);
+    this.hud.setThreat(null, false);
+    this.hud.updateCaptureRing({ visible: false, promptVisible: false });
+    this.hud.updateDefenseRing({ visible: false, promptVisible: false });
+    this.hud.updateLockBracket({ visible: false });
+    this.hud.setMode(MODE.INTRO);
+  }
+
   start() {
-    if (this.mode !== MODE.INTRO) return;
+    if (this.mode !== MODE.INTRO || this.configOpen) return;
+    this.configUi?.close();
     this.audio.ensure();
     this.audio.click();
     this.time = 0;
-    this.ambientTime = Math.max(this.ambientTime, this.ambientTime);
     this.mode = MODE.OVERVIEW;
     this.selected = null;
     this.piloted = null;
@@ -175,8 +260,11 @@ export class Game {
     this.overview.yawGoal = CFG.overviewYaw;
     this.overview.pitch = CFG.overviewPitch;
     this.overview.pitchGoal = CFG.overviewPitch;
-    this.overview.distance = CFG.overviewDistance;
-    this.overview.distanceGoal = CFG.overviewDistance;
+    const recommendedDistance = recommendedOverviewDistance(
+      this.fleetConfig.playerCount + this.fleetConfig.enemyCount,
+    );
+    this.overview.distance = recommendedDistance;
+    this.overview.distanceGoal = recommendedDistance;
     this.world.setSelected(null);
     for (const entity of this.entities) {
       entity.group.visible = true;
@@ -186,7 +274,10 @@ export class Game {
     this.hud.setMode(MODE.OVERVIEW);
     this.hud.updateFleet(this.entities);
     this.hud.updateSelection(null);
-    this.hud.showBanner('MISSION START // 夺取全部敌方卫星', { kicker: 'BRIEF', duration: 3200 });
+    this.hud.showBanner(
+      `MISSION START // ${this.fleetConfig.playerCount} V ${this.fleetConfig.enemyCount}`,
+      { kicker: 'BRIEF', duration: 3200 },
+    );
     this.hud.showToast('轨道链路建立 // 左键选择己方卫星', {
       kicker: 'SYSTEM',
       duration: 3200,
@@ -302,7 +393,7 @@ export class Game {
       this.overview.pitch = CFG.overviewPitch + Math.sin(this.ambientTime * 0.024) * 0.015;
       this.overview.distance = THREE.MathUtils.damp(
         this.overview.distance,
-        CFG.overviewDistance,
+        this.overview.distanceGoal,
         3,
         dt,
       );
@@ -1326,9 +1417,12 @@ export class Game {
     this.input.enabled = false;
     this.victoryStart = this.ambientTime;
     document.body.classList.add('mode-victory');
+    const totalHostiles = this.entities.filter(
+      (entity) => entity.originFaction === FACTION.ENEMY,
+    ).length;
     this.hud.updateVictory({
       captured: this.stats.captured,
-      total: ENEMY_TOTAL,
+      total: totalHostiles,
       counters: this.stats.counters,
       elapsed: this.time,
     });
@@ -1543,6 +1637,9 @@ export class Game {
       setDefenseReady(ready = true) {
         game.defense.readyAt = ready ? 0 : game.time + CFG.defenseCooldown;
       },
+      setFleet(playerCount, enemyCount) {
+        return game.applyFleetConfig(playerCount, enemyCount);
+      },
       setDefenseCooldown(seconds) {
         game.defense.readyAt = game.time + seconds;
       },
@@ -1592,6 +1689,7 @@ export class Game {
     return {
       mode: this.mode,
       time: this.time,
+      fleetConfig: { ...this.fleetConfig },
       selected: this.selected?.id ?? null,
       piloted: this.piloted?.id ?? null,
       playerCount: this.entities.filter((e) => e.faction === FACTION.PLAYER).length,

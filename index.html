@@ -269,8 +269,8 @@
           <h1 class="intro-title"><span>ORBITAL</span><span>SIEGE</span></h1>
           <div class="intro-cn">轨 道 围 攻</div>
           <p class="intro-lede">
-            中央恒星正在衰变。八颗卫星沿倾斜椭圆轨道运行。<br />
-            夺取敌方全部卫星，在轨道归零之前接管这片星域。
+            中央恒星正在衰变。卫星沿三维倾斜椭圆轨道运行。<br />
+            配置舰队规模，夺取敌方全部卫星，在轨道归零之前接管这片星域。
           </p>
 
           <div class="brief-grid">
@@ -299,6 +299,10 @@
               <span class="launch-label">启动作战</span>
               <span class="launch-sub">INITIATE</span>
               <i class="launch-arrow"></i>
+            </button>
+            <button id="fleetConfigBtn" class="fleet-config-btn" type="button" aria-haspopup="dialog">
+              <span class="fleet-config-label">舰队配置</span>
+              <span id="fleetConfigSummary" class="fleet-config-summary">04 V 04</span>
             </button>
             <div class="launch-note">
               <span>DESKTOP / KEYBOARD + MOUSE</span>
@@ -331,11 +335,102 @@
             <div><span>COUNTERS</span><strong id="victoryCounters">0</strong></div>
             <div><span>MISSION TIME</span><strong id="victoryTime">00:00</strong></div>
           </div>
-          <button id="restartBtn" class="launch-btn" type="button">
-            <span class="launch-label">再次出击</span>
-            <span class="launch-sub">REDEPLOY</span>
-            <i class="launch-arrow"></i>
-          </button>
+          <div class="victory-actions">
+            <button id="restartBtn" class="launch-btn" type="button">
+              <span class="launch-label">再次出击</span>
+              <span class="launch-sub">REDEPLOY</span>
+              <i class="launch-arrow"></i>
+            </button>
+            <button id="reconfigureBtn" class="victory-secondary" type="button">
+              调整舰队
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="fleetModal" class="fleet-modal" role="dialog" aria-modal="true" aria-labelledby="fleetModalTitle" aria-hidden="true">
+        <div class="fleet-modal-card panel-corner">
+          <header class="fleet-modal-head">
+            <div>
+              <span class="micro-label">FLEET CONFIGURATION // 舰队规模</span>
+              <h2 id="fleetModalTitle">部署你的轨道舰队</h2>
+            </div>
+            <button id="fleetCloseBtn" class="fleet-close" type="button" aria-label="关闭舰队配置">×</button>
+          </header>
+          <p class="fleet-modal-desc">调整双方卫星数量，每方 1–6 颗，总计最多 12 颗。应用后会立即重建轨道预览，并保存在本机。</p>
+
+          <div class="fleet-config-grid">
+            <article class="fleet-side-card is-player">
+              <header>
+                <div>
+                  <span class="micro-label">ALLIED ASSETS</span>
+                  <strong>己方舰队</strong>
+                </div>
+                <span class="fleet-side-badge">AEGIS</span>
+              </header>
+              <div class="fleet-stepper">
+                <button id="playerMinusBtn" class="fleet-step" type="button" aria-label="减少己方卫星">−</button>
+                <div class="fleet-count">
+                  <strong id="playerFleetValue">04</strong>
+                  <span>颗卫星</span>
+                </div>
+                <button id="playerPlusBtn" class="fleet-step" type="button" aria-label="增加己方卫星">＋</button>
+              </div>
+              <div id="playerFleetSlots" class="fleet-slots" aria-hidden="true"></div>
+              <div class="fleet-side-foot">
+                <span>选择 / 接入 / 驾驶</span>
+                <span id="playerFleetHint">4 颗</span>
+              </div>
+            </article>
+
+            <div class="fleet-vs" aria-hidden="true"><span>V</span><i></i></div>
+
+            <article class="fleet-side-card is-enemy">
+              <header>
+                <div>
+                  <span class="micro-label">HOSTILE ASSETS</span>
+                  <strong>敌方舰队</strong>
+                </div>
+                <span class="fleet-side-badge">WRAITH</span>
+              </header>
+              <div class="fleet-stepper">
+                <button id="enemyMinusBtn" class="fleet-step" type="button" aria-label="减少敌方卫星">−</button>
+                <div class="fleet-count">
+                  <strong id="enemyFleetValue">04</strong>
+                  <span>颗卫星</span>
+                </div>
+                <button id="enemyPlusBtn" class="fleet-step" type="button" aria-label="增加敌方卫星">＋</button>
+              </div>
+              <div id="enemyFleetSlots" class="fleet-slots" aria-hidden="true"></div>
+              <div class="fleet-side-foot">
+                <span>瘫痪 / 夺控 / 同化</span>
+                <span>敌方目标</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="fleet-total-row">
+            <div>
+              <span class="micro-label">TOTAL ORBITAL CAPACITY</span>
+              <strong><span id="fleetTotalValue">08</span><small> / 12</small></strong>
+            </div>
+            <div class="fleet-total-track"><i id="fleetTotalBar"></i></div>
+          </div>
+
+          <div class="fleet-presets">
+            <span class="micro-label">QUICK SET</span>
+            <button type="button" data-fleet-preset="1:1">1 V 1</button>
+            <button type="button" data-fleet-preset="2:2">2 V 2</button>
+            <button type="button" data-fleet-preset="3:3">3 V 3</button>
+            <button type="button" data-fleet-preset="4:4">4 V 4</button>
+            <button type="button" data-fleet-preset="5:5">5 V 5</button>
+            <button type="button" data-fleet-preset="6:6">6 V 6</button>
+          </div>
+
+          <div class="fleet-actions">
+            <button id="fleetCancelBtn" class="fleet-btn is-ghost" type="button">取消</button>
+            <button id="fleetApplyBtn" class="fleet-btn is-primary" type="button">应用配置 · 4 V 4</button>
+          </div>
         </div>
       </section>
 
