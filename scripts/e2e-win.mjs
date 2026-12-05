@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { launchBrowser } from './browser.mjs';
 
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:5173/';
+
 const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
@@ -9,7 +11,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 const state = () => page.evaluate(() => window.__ORBITAL_SIEGE__.getState());
 const evalGame = (fn, arg) => page.evaluate(fn, arg);
 
-await page.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle' });
+await page.goto(BASE_URL, { waitUntil: 'networkidle' });
 await page.waitForTimeout(900);
 await page.click('#startBtn');
 await page.waitForTimeout(300);

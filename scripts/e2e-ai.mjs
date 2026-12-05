@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { launchBrowser } from './browser.mjs';
+
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:5173/';
 const browser=await launchBrowser(); const page=await browser.newPage({viewport:{width:1280,height:800}});
-await page.goto('http://127.0.0.1:5173/',{waitUntil:'networkidle'}); await page.waitForTimeout(800); await page.click('#startBtn'); await page.waitForTimeout(300);
+await page.goto(BASE_URL,{waitUntil:'networkidle'}); await page.waitForTimeout(800); await page.click('#startBtn'); await page.waitForTimeout(300);
 await page.evaluate(()=>{const g=window.__ORBITAL_GAME__; window.__ORBITAL_SIEGE__.enterFpv('aegis-03'); if(g.entering) g.entering.start=g.time-10;});
 await page.waitForFunction(()=>window.__ORBITAL_SIEGE__.getState().mode==='fpv',null,{timeout:15000});
 await page.waitForTimeout(200);

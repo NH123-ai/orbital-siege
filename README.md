@@ -147,6 +147,7 @@ node scripts/e2e-ai.mjs
 覆盖选择接入、蓄力发射、瘫痪、夺控、完美反制、冷却抑制、强制脱离、10 秒恢复、攻击其他卫星不触发防御、空格优先级与全星夺控胜利。
 
 > 脚本会自动寻找本机 Chrome / Edge；也可通过环境变量指定：`CHROME_PATH="/path/to/chrome" node scripts/e2e.mjs`。
+> 默认测试 `http://127.0.0.1:5173/`，可用 `BASE_URL` 指向已部署站点。
 
 ## 目录
 

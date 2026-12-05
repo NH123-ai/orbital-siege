@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { launchBrowser } from './browser.mjs';
 
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:5173/';
+
 const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
@@ -15,7 +17,7 @@ async function waitForMode(mode, timeout = 20000) {
   await page.waitForFunction((m) => window.__ORBITAL_SIEGE__.getState().mode === m, mode, { timeout });
 }
 
-await page.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle' });
+await page.goto(BASE_URL, { waitUntil: 'networkidle' });
 await page.waitForTimeout(900);
 assert.equal((await state()).mode, 'intro');
 await page.click('#startBtn');
