@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#02040a" />
+    <meta
+      name="description"
+      content="轨道围攻 ORBITAL SIEGE — 一款极简科幻线框风格的 3D 太空夺控游戏。选择卫星、进入 FPV、蓄力激光、完美反制。"
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>轨道围攻 · ORBITAL SIEGE</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="viewport" aria-hidden="true"></div>
+      <div id="spaceGlow" class="space-glow" aria-hidden="true"></div>
+      <div id="vignette" class="vignette" aria-hidden="true"></div>
+      <div id="scanlines" class="scanlines" aria-hidden="true"></div>
+
+      <div id="hud" class="hud">
+        <header class="topbar">
+          <div class="brand-lockup">
+            <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r="8" />
+              <ellipse cx="22" cy="22" rx="19" ry="7" transform="rotate(-27 22 22)" />
+              <circle class="brand-dot" cx="37" cy="12" r="2" />
+            </svg>
+            <div class="brand-copy">
+              <span class="brand-name">ORBITAL SIEGE</span>
+              <span class="brand-sub">轨道围攻 // DOMINION PROTOCOL</span>
+            </div>
+          </div>
+
+          <div class="fleet-hud" aria-label="舰队控制状态">
+            <div class="fleet-side fleet-player">
+              <span class="fleet-label">己方控制</span>
+              <strong id="playerCount">04</strong>
+            </div>
+            <div class="fleet-nodes" id="fleetNodes" aria-hidden="true"></div>
+            <div class="fleet-side fleet-enemy">
+              <strong id="enemyCount">04</strong>
+              <span class="fleet-label">敌方残余</span>
+            </div>
+          </div>
+
+          <div class="top-actions">
+            <button id="muteBtn" class="icon-btn" type="button" aria-label="切换声音" title="声音 (M)">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9.5h4l5-4v13l-5-4H4z" />
+                <path class="sound-wave" d="M16 8.5c1.4 1.8 1.4 5.2 0 7M18.7 6c2.8 3.3 2.8 8.7 0 12" />
+                <path class="sound-off" d="M16.5 9l5 6M21.5 9l-5 6" />
+              </svg>
+            </button>
+            <button id="fullscreenBtn" class="icon-btn" type="button" aria-label="全屏" title="全屏">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div id="markers" class="markers" aria-hidden="true"></div>
+
+        <section id="overviewUi" class="overview-ui">
+          <div class="mission-card panel-corner">
+            <span class="micro-label">MISSION // 01</span>
+            <h2>夺取全部敌方卫星</h2>
+            <p>瘫痪目标，进入 FPV，在夺控白圈重合的瞬间完成接管。</p>
+            <div class="mission-progress">
+              <span id="missionProgressLabel">0 / 4 CAPTURED</span>
+              <div class="progress-track"><i id="missionProgressBar"></i></div>
+            </div>
+          </div>
+
+          <aside id="selectionPanel" class="selection-panel panel-corner is-empty">
+            <div class="selection-head">
+              <span class="micro-label">SELECTED ASSET</span>
+              <span id="selectionState" class="state-chip">NO SIGNAL</span>
+            </div>
+            <div class="selection-name" id="selectionName">未选择卫星</div>
+            <div class="selection-meta">
+              <span id="selectionOrbit">左键点击己方卫星</span>
+              <span id="selectionStatus">等待指令</span>
+            </div>
+            <div class="selection-action" id="selectionAction">
+              <span class="mouse-key right-key">RMB</span>
+              <span>长按 <b>2.0s</b> 接入驾驶舱</span>
+            </div>
+          </aside>
+
+          <div class="control-legend panel-corner">
+            <div class="legend-block">
+              <span class="micro-label">OVERVIEW CONTROLS</span>
+              <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>平移视角</span></div>
+              <div class="key-row"><span class="mouse-key">LMB</span><span>拖拽旋转 · 点击选择</span></div>
+              <div class="key-row"><span class="mouse-key">WHEEL</span><span>缩放</span></div>
+            </div>
+            <div class="legend-divider"></div>
+            <div class="legend-block">
+              <span class="micro-label">FPV CONTROLS</span>
+              <div class="key-row"><span class="mouse-key">HOLD LMB</span><span>3.0s 激光蓄力</span></div>
+              <div class="key-row"><kbd>SPACE</kbd><span>夺控 / 反制</span></div>
+              <div class="key-row"><span class="mouse-key">RMB</span><span>短按退出 FPV</span></div>
+            </div>
+          </div>
+
+          <div id="threatNotice" class="threat-notice" role="status">
+            <span class="threat-pulse"></span>
+            <div>
+              <span class="micro-label">INCOMING LOCK</span>
+              <strong id="threatText">敌方正在锁定</strong>
+            </div>
+          </div>
+        </section>
+
+        <section id="fpvUi" class="fpv-ui" aria-label="第一人称驾驶舱">
+          <div class="cockpit-frame" aria-hidden="true">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <div class="cockpit-scan"></div>
+          </div>
+
+          <div class="fpv-readout">
+            <span class="micro-label">FPV LINK // ACTIVE</span>
+            <strong id="fpvShipName">SATELLITE</strong>
+            <span id="fpvShipStatus">HULL NOMINAL</span>
+          </div>
+
+          <div class="fpv-topright">
+            <div class="weapon-mini">
+              <span class="micro-label">LASER</span>
+              <strong id="weaponStateMini">READY</strong>
+            </div>
+            <div class="defense-mini">
+              <span class="micro-label">DEFENSE</span>
+              <strong id="defenseStateMini">READY</strong>
+            </div>
+          </div>
+
+          <div id="targetPanel" class="target-panel panel-corner">
+            <div class="target-head">
+              <span class="micro-label">TARGET SOLUTION</span>
+              <span id="targetState" class="state-chip">NO LOCK</span>
+            </div>
+            <div class="target-name" id="targetName">扫描中</div>
+            <div class="target-data">
+              <span id="targetDistance">--- km</span>
+              <span id="targetCountdown">---</span>
+            </div>
+            <div class="target-bar"><i id="targetBar"></i></div>
+          </div>
+
+          <div id="reticle" class="reticle">
+            <span class="reticle-halo"></span>
+            <span class="reticle-ring"></span>
+            <span class="reticle-tick t1"></span>
+            <span class="reticle-tick t2"></span>
+            <span class="reticle-tick t3"></span>
+            <span class="reticle-tick t4"></span>
+            <span class="reticle-dot"></span>
+          </div>
+          <div id="lockBracket" class="lock-bracket" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <div id="chargeHud" class="charge-hud">
+            <div class="charge-ring" id="chargeRing"></div>
+            <span id="chargeText">LASER CHARGE</span>
+          </div>
+          <div id="captureRing" class="capture-ring">
+            <i class="capture-chev c1"></i><i class="capture-chev c2"></i><i class="capture-chev c3"></i><i class="capture-chev c4"></i>
+            <span class="capture-label">CAPTURE</span>
+          </div>
+          <div id="defenseRing" class="defense-ring">
+            <span class="defense-ring-inner"></span>
+            <span class="defense-label">PERFECT COUNTER</span>
+          </div>
+
+          <div id="capturePrompt" class="timing-prompt capture-prompt">
+            <span class="prompt-key">SPACE</span>
+            <span>在光圈重合瞬间夺控</span>
+          </div>
+          <div id="defensePrompt" class="timing-prompt defense-prompt">
+            <span class="prompt-key">SPACE</span>
+            <span>在重合瞬间完美反制</span>
+          </div>
+
+          <div id="defenseWarning" class="defense-warning">
+            <span class="defense-warning-line"></span>
+            <span class="defense-warning-title">DEFENSE SYSTEM // 防御告警</span>
+            <span class="defense-warning-sub">敌方火力锁定本机 · 白光收缩至准星时按空格反制</span>
+            <span class="defense-warning-line"></span>
+          </div>
+
+          <div class="weapon-panel panel-corner">
+            <div class="weapon-head">
+              <span class="micro-label">SYS // WEAPON</span>
+              <span id="weaponState" class="state-chip">READY</span>
+            </div>
+            <div class="weapon-title">TACHYON LANCE <span>MK-II</span></div>
+            <div class="weapon-bar"><i id="weaponBar"></i></div>
+            <div class="weapon-foot">
+              <span id="weaponHint">长按左键开始蓄力</span>
+              <span id="weaponTimer">3.0s</span>
+            </div>
+          </div>
+
+          <div class="defense-panel panel-corner">
+            <div class="defense-orb" id="defenseOrb">
+              <span class="defense-progress" id="defenseProgress"></span>
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M24 5l14 5v12c0 9-6 16-14 21-8-5-14-12-14-21V10z" />
+                <path class="shield-check" d="M16.5 23.5l5 5 10-11" />
+              </svg>
+            </div>
+            <div class="defense-copy">
+              <span class="micro-label">SYS // COUNTERMEASURE</span>
+              <strong id="defenseLabel">DEFENSE READY</strong>
+              <span id="defenseTimer">完美反制就绪 · 微光待命</span>
+            </div>
+          </div>
+
+          <div class="fpv-bottom-hint">
+            <span><span class="mouse-key">RMB</span> 短按退出驾驶舱</span>
+            <span class="dot-sep"></span>
+            <span><span class="mouse-key">LMB</span> 蓄力锁定视角</span>
+            <span class="dot-sep"></span>
+            <span><kbd>SPACE</kbd> 防御优先 / 夺控</span>
+          </div>
+
+          <div id="mouseLockHint" class="mouse-lock-hint">
+            <span>点击画面重新锁定鼠标视角</span>
+          </div>
+        </section>
+
+        <div id="holdRing" class="hold-ring">
+          <svg viewBox="0 0 84 84" aria-hidden="true">
+            <circle class="hold-track" cx="42" cy="42" r="35" />
+            <circle id="holdProgress" class="hold-progress" cx="42" cy="42" r="35" />
+          </svg>
+          <span class="hold-key">RMB</span>
+        </div>
+
+        <div id="toast" class="toast" role="status">
+          <span id="toastKicker" class="toast-kicker">SYSTEM</span>
+          <span id="toastText" class="toast-text">系统就绪</span>
+        </div>
+
+        <div id="targetBanner" class="target-banner">
+          <span id="targetBannerKicker">THREAT</span>
+          <strong id="targetBannerText"></strong>
+        </div>
+      </div>
+
+      <div id="whiteFlash" class="screen-flash white-flash" aria-hidden="true"></div>
+      <div id="redFlash" class="screen-flash red-flash" aria-hidden="true"></div>
+      <div id="successFlash" class="screen-flash success-flash" aria-hidden="true"></div>
+
+      <section id="intro" class="intro">
+        <div class="intro-grid" aria-hidden="true"></div>
+        <div class="intro-orbit" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </div>
+        <div class="intro-content">
+          <div class="intro-kicker">
+            <span class="kicker-line"></span>
+            <span>DOMINION PROTOCOL / 2088</span>
+            <span class="kicker-line"></span>
+          </div>
+          <h1 class="intro-title"><span>ORBITAL</span><span>SIEGE</span></h1>
+          <div class="intro-cn">轨 道 围 攻</div>
+          <p class="intro-lede">
+            中央恒星正在衰变。八颗卫星沿倾斜椭圆轨道运行。<br />
+            夺取敌方全部卫星，在轨道归零之前接管这片星域。
+          </p>
+
+          <div class="brief-grid">
+            <article class="brief-card">
+              <span class="brief-index">01</span>
+              <h3>选择 / 接入</h3>
+              <p>左键选中己方卫星，长按右键 <b>2 秒</b> 平滑进入 FPV 驾驶舱。</p>
+              <span class="brief-tag">SELECT &amp; LINK</span>
+            </article>
+            <article class="brief-card">
+              <span class="brief-index">02</span>
+              <h3>瘫痪 / 夺控</h3>
+              <p>FPV 中长按左键 <b>3 秒</b> 蓄力激光。瘫痪敌星后，白圈重合时按空格夺控。</p>
+              <span class="brief-tag">CHARGE &amp; CAPTURE</span>
+            </article>
+            <article class="brief-card">
+              <span class="brief-index">03</span>
+              <h3>反制 / 防御</h3>
+              <p>被敌方锁定时白光告警。防御圈与准星重合的瞬间按空格，完美反制。</p>
+              <span class="brief-tag">COUNTER &amp; SURVIVE</span>
+            </article>
+          </div>
+
+          <div class="launch-row">
+            <button id="startBtn" class="launch-btn" type="button">
+              <span class="launch-label">启动作战</span>
+              <span class="launch-sub">INITIATE</span>
+              <i class="launch-arrow"></i>
+            </button>
+            <div class="launch-note">
+              <span>DESKTOP / KEYBOARD + MOUSE</span>
+              <span>防御冷却与激光冷却独立计时</span>
+            </div>
+          </div>
+
+          <div class="intro-controls">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 平移</span>
+            <span><span class="mouse-key">LMB</span> 拖拽旋转 / 点击选择</span>
+            <span><span class="mouse-key">WHEEL</span> 缩放</span>
+            <span><kbd>SPACE</kbd> 夺控 / 反制</span>
+            <span><span class="mouse-key">RMB</span> 长按接入 / 短按退出</span>
+          </div>
+        </div>
+        <div class="intro-foot">
+          <span>THREE.JS / REALTIME ORBITAL SIMULATION</span>
+          <span>NO MERCY IN ORBIT</span>
+        </div>
+      </section>
+
+      <section id="victory" class="victory">
+        <div class="victory-grid" aria-hidden="true"></div>
+        <div class="victory-content">
+          <span class="victory-kicker">ORBITAL DOMINION ACHIEVED</span>
+          <h2>轨道已归零</h2>
+          <p id="victoryText">敌方全部卫星已纳入己方控制。星域接管完成。</p>
+          <div class="victory-stats">
+            <div><span>CAPTURED</span><strong id="victoryCaptured">4 / 4</strong></div>
+            <div><span>COUNTERS</span><strong id="victoryCounters">0</strong></div>
+            <div><span>MISSION TIME</span><strong id="victoryTime">00:00</strong></div>
+          </div>
+          <button id="restartBtn" class="launch-btn" type="button">
+            <span class="launch-label">再次出击</span>
+            <span class="launch-sub">REDEPLOY</span>
+            <i class="launch-arrow"></i>
+          </button>
+        </div>
+      </section>
+
+      <div id="mobileNotice" class="mobile-notice">
+        <strong>请使用桌面端键鼠游玩</strong>
+        <span>轨道围攻需要鼠标瞄准与键盘操作</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

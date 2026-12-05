@@ -1,0 +1,10 @@
+node_modules
+dist
+.DS_Store
+*.log
+repos.json
+user.json
+headers.txt
+test-*.png
+coverage
+playwright-report

@@ -1,0 +1,21 @@
+{
+  "name": "orbital-siege",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Orbital Siege — a minimalist 3D orbital capture game built with Three.js",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}
